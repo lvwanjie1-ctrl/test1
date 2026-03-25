@@ -1,5 +1,6 @@
 package com.lwj.mynewlab.arouterTest
 
+import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
@@ -114,5 +115,7 @@ class TestActivity : ComponentActivity() {
             .withString("name", "Jack")
             .withInt("age", 25)
             .navigation()
+
+        startActivity(Intent(this, TestActivity::class.java))
     }
 }
