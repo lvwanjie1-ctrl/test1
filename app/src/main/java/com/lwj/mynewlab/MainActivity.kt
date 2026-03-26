@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.MutableLiveData
 import com.alibaba.android.arouter.launcher.ARouter
 import com.lwj.mynewlab.ui.theme.MyNewLabTheme
 
@@ -41,5 +42,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    fun a(){
+        var livedata = MutableLiveData<String>()
+        livedata.observe(this,{})
     }
 }
