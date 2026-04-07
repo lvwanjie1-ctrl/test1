@@ -58,7 +58,14 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     
     implementation(libs.arouter.api)
+    implementation(libs.androidx.recyclerview)
+    implementation(libs.androidx.viewpager2)
     "kapt"(libs.arouter.compiler)
+
+    // Media3 ExoPlayer
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.ui)
+    implementation(libs.androidx.media3.common)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
