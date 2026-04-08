@@ -2,49 +2,45 @@ package com.lwj.mynewlab.exoplayerTest
 
 import android.os.Bundle
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.activity.viewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.ui.PlayerView
 import androidx.viewpager2.widget.ViewPager2
+import com.lwj.mynewlab.exoplayerTest.mvi.ExoPlayerIntent
+import com.lwj.mynewlab.exoplayerTest.mvi.ExoPlayerViewModel
+import kotlinx.coroutines.launch
 
 /**
- * 短视频上下滑动 Demo
- * 核心设计：
- * 1. ViewPager2 负责滑动
- * 2. 复用单个 ExoPlayer 实例
- * 3. 监听 ViewPager2 状态，在页面切换时移动 PlayerView 并播放
+ * 短视频上下滑动 Demo - MVI 架构版本
+ * 
+ * 核心设计（MVI Pattern）：
+ * 1. State：完整的UI状态
+ * 2. Intent：用户意图
+ * 3. ViewModel：处理Intent并更新State
+ * 4. View（Activity）：监听State变化并更新UI
+ * 5. ViewPager2 负责滑动，复用单个 ExoPlayer 实例
  */
 class ExoPlayerDemoActivity : ComponentActivity() {
 
     private lateinit var viewPager: ViewPager2
     private lateinit var videoAdapter: VideoAdapter
-    private var exoPlayer: ExoPlayer? = null
     private var playerView: PlayerView? = null
 
-    private val videoList = listOf(
-        VideoItem("1", "https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"),
-        VideoItem("2", "https://storage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4"),
-        VideoItem("3", "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"),
-        VideoItem("4", "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4")
-    )
+    // 使用 ViewModel 处理业务逻辑
+    private val viewModel: ExoPlayerViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
-        // 1. 初始化播放器和视图
-        setupPlayer()
-        
-        // 2. 初始化 ViewPager2
+        // 初始化 ViewPager2
         setupViewPager()
-    }
-
-    private fun setupPlayer() {
-        exoPlayer = ExoPlayer.Builder(this).build()
-        playerView = PlayerView(this).apply {
-            useController = false // 短视频通常隐藏控制栏
-            player = exoPlayer
-        }
+        
+        // 初始化播放器和加载视频列表
+        viewModel.processIntent(ExoPlayerIntent.InitializePlayer)
+        
+        // 订阅状态变化
+        observeState()
     }
 
     private fun setupViewPager() {
@@ -54,53 +50,83 @@ class ExoPlayerDemoActivity : ComponentActivity() {
         }
         setContentView(viewPager)
 
-        videoAdapter = VideoAdapter(videoList)
+        videoAdapter = VideoAdapter(emptyList())
         viewPager.adapter = videoAdapter
 
-        // 3. 核心逻辑：监听页面切换
+        // 监听页面切换事件
         viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 super.onPageSelected(position)
-                playVideoAt(position)
+                // 发送 Intent：页面已选择
+                viewModel.processIntent(ExoPlayerIntent.PageSelected(position))
             }
         })
     }
 
-    private fun playVideoAt(position: Int) {
-        val videoItem = videoList[position]
+    private fun observeState() {
+        lifecycleScope.launch {
+            viewModel.state.collect { state ->
+                // 当视频列表更新时，刷新Adapter
+                if (state.videoList.isNotEmpty() && videoAdapter.videoList.isEmpty()) {
+                    val videoItems = state.videoList.map { 
+                        VideoItem(it.id, it.videoUrl, it.coverUrl)
+                    }
+                    updateAdapter(videoItems)
+                }
+                
+                // 当播放位置改变时，移动PlayerView并播放
+                attachPlayerViewToCurrentPage(state.currentPosition)
+            }
+        }
+    }
+
+    private fun updateAdapter(videoList: List<VideoItem>) {
+        val newAdapter = VideoAdapter(videoList)
+        viewPager.adapter = newAdapter
+    }
+
+    private fun attachPlayerViewToCurrentPage(position: Int) {
+        val exoPlayer = viewModel.getExoPlayer() ?: return
         
-        // 4. 实现复用：将 PlayerView 从旧容器移除，加入新容器
-        val viewHolder = (viewPager.getChildAt(0) as ViewGroup).getChildAt(position) as? ViewGroup
-        // 注意：实际开发中建议通过 recyclerView.findViewHolderForAdapterPosition 获取
-        
-        // 这里简化演示：寻找当前 Page 里的 container
-        // 找到 ViewAdapter 中定义的 FrameLayout
-        val recyclerView = viewPager.getChildAt(0) as androidx.recyclerview.widget.RecyclerView
-        val holder = recyclerView.findViewHolderForAdapterPosition(position) as? VideoAdapter.VideoViewHolder
-        
-        holder?.itemView?.let { container ->
-            // 将 playerView 移动到当前的 item 容器中
-            val parent = playerView?.parent as? ViewGroup
-            parent?.removeView(playerView)
-            (container as ViewGroup).addView(playerView, 0)
+        // 创建或获取 PlayerView
+        if (playerView == null) {
+            playerView = PlayerView(this).apply {
+                useController = false // 短视频通常隐藏控制栏
+                player = exoPlayer
+            }
+        }
+
+        // 获取当前页面的容器
+        val recyclerView = viewPager.getChildAt(0) as? androidx.recyclerview.widget.RecyclerView
+        recyclerView?.let {
+            val holder = recyclerView.findViewHolderForAdapterPosition(position) as? VideoAdapter.VideoViewHolder
             
-            // 5. 播放新视频
-            exoPlayer?.apply {
-                setMediaItem(androidx.media3.common.MediaItem.fromUri(videoItem.videoUrl))
-                prepare()
-                playWhenReady = true
+            holder?.itemView?.let { container ->
+                // 将 playerView 从旧容器移除
+                val parent = playerView?.parent as? ViewGroup
+                parent?.removeView(playerView)
+                
+                // 添加到新容器
+                (container as ViewGroup).addView(playerView, 0)
             }
         }
     }
 
     override fun onStop() {
         super.onStop()
-        exoPlayer?.pause()
+        // 发送 Intent：暂停播放
+        viewModel.processIntent(ExoPlayerIntent.PausePlayer)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 发送 Intent：继续播放
+        viewModel.processIntent(ExoPlayerIntent.ResumePlayer)
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        exoPlayer?.release()
-        exoPlayer = null
+        // 发送 Intent：释放资源
+        viewModel.processIntent(ExoPlayerIntent.ReleasePlayer)
     }
 }

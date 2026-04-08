@@ -8,7 +8,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.media3.ui.PlayerView
 import com.lwj.mynewlab.R
 
-class VideoAdapter(private val videoList: List<VideoItem>) : RecyclerView.Adapter<VideoAdapter.VideoViewHolder>() {
+class VideoAdapter(val videoList: List<VideoItem>) : RecyclerView.Adapter<VideoAdapter.VideoViewHolder>() {
 
     class VideoViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         // TODO: 待放开

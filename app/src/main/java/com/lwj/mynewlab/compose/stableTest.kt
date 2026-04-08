@@ -34,6 +34,7 @@ class StableUser(initialName: String) {
 @Composable
 fun StabilityDemo() {
     var count by remember { mutableStateOf(0) }
+    count.let {  }
     
     // 使用 remember 确保实例在重组间保持一致
     val unstableUser = remember { UnstableUser("Jack") }
