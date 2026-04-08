@@ -71,7 +71,7 @@ class ExoPlayerViewModel(
         }
 
         val videoItem = currentState.videoList[position]
-        exoPlayer?.apply {  
+        exoPlayer?.apply {
             setMediaItem(MediaItem.fromUri(videoItem.videoUrl))
             prepare()
             playWhenReady = true
